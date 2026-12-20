@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Tic-Tac-Toe Move Trainer</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1b2837;
+    --panel-2: #152032;
+    --line: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --cyan: #22d3ee;
+    --green: #4ade80;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --x: #38bdf8;
+    --o: #f472b6;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; min-height: 100%;
+    background:
+      radial-gradient(1200px 600px at 50% -10%, #1e3a5f 0%, transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  body {
+    display: flex; flex-direction: column; align-items: center;
+    padding: 24px 16px 40px;
+  }
+  h1 {
+    margin: 0 0 4px; font-size: 1.35rem; letter-spacing: 0.02em;
+  }
+  .sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 12px; text-align: center; }
+
+  .app {
+    width: 100%; max-width: 420px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.45);
+  }
+
+  .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+  .row label { width: 64px; color: var(--muted); font-size: 0.8rem; }
+  .seg { display: flex; gap: 6px; flex: 1; }
+  .seg button {
+    flex: 1; padding: 8px 0; border-radius: 8px; cursor: pointer;
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+    font-weight: 600; font-size: 0.9rem;
+  }
+  .seg button.active {
+    background: #0ea5e9; border-color: #0ea5e9; color: #fff;
+    box-shadow: 0 0 12px rgba(14,165,233,.45);
+  }
+  .seg button.active.o-mode { background: var(--o); border-color: var(--o); box-shadow: 0 0 12px rgba(244,114,182,.4); }
+
+  .turn-bar {
+    margin: 10px 0 4px; padding: 10px 12px; border-radius: 10px;
+    text-align: center; font-weight: 700; font-size: 0.95rem;
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--muted);
+  }
+  .turn-bar.mine { border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 14px rgba(34,211,238,.25); }
+  .turn-bar.theirs { border-color: var(--o); color: var(--o); }
+
+  .status {
+    margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+    background: var(--panel-2); border: 1px solid var(--line);
+    font-size: 0.92rem; min-height: 42px; display: flex; align-items: center; gap: 8px;
+  }
+  .status strong { color: var(--cyan); }
+  .status.win { border-color: var(--green); }
+  .status.win strong { color: var(--green); }
+  .status.lose { border-color: var(--red); }
+  .status.lose strong { color: var(--red); }
+
+  .board-wrap {
+    position: relative;
+    margin: 16px auto 8px;
+    width: min(100%, 320px);
+    aspect-ratio: 1;
+  }
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 8px;
+    width: 100%; height: 100%;
+    background: transparent;
+  }
+  .cell {
+    position: relative;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform .08s, border-color .15s, background .15s;
+    user-select: none;
+  }
+  .cell:active { transform: scale(0.96); }
+  .cell:hover { border-color: #475569; }
+  .cell svg { width: 58%; height: 58%; display: block; }
+  .cell .mark-x { color: var(--x); }
+  .cell .mark-o { color: var(--o); }
+
+  .cell.suggested {
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 2px rgba(34,211,238,.35), 0 0 22px rgba(34,211,238,.35);
+    animation: pulse 1s ease-in-out infinite;
+    z-index: 1;
+  }
+  .cell.suggested::after {
+    content: "▼";
+    position: absolute; top: -6px; left: 50%; transform: translateX(-50%);
+    color: var(--cyan); font-size: 18px; text-shadow: 0 0 8px var(--cyan);
+    animation: bounce 0.8s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .cell.win-cell {
+    border-color: var(--green);
+    box-shadow: 0 0 0 2px rgba(74,222,128,.4), 0 0 20px rgba(74,222,128,.35);
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(34,211,238,.4), 0 0 18px rgba(34,211,238,.4); }
+    50% { box-shadow: 0 0 0 3px rgba(34,211,238,.55), 0 0 28px rgba(34,211,238,.55); }
+  }
+  @keyframes bounce {
+    0%, 100% { transform: translateX(-50%) translateY(0); }
+    50% { transform: translateX(-50%) translateY(5px); }
+  }
+
+  .best {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 12px; border-radius: 10px; background: var(--panel-2);
+    border: 1px solid var(--line); font-size: 0.9rem; margin-top: 8px;
+  }
+  .best strong { color: var(--green); font-size: 1.05rem; }
+  .best span { color: var(--muted); font-size: 0.8rem; }
+
+  .actions { display: flex; gap: 8px; margin-top: 12px; }
+  .actions button {
+    flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel-2); color: var(--text); font-weight: 600; cursor: pointer;
+  }
+  .actions button.primary {
+    background: #0ea5e9; border-color: #0ea5e9; color: #fff;
+  }
+  .actions button:hover { filter: brightness(1.08); }
+
+  .log {
+    margin-top: 10px; max-height: 90px; overflow: auto;
+    font-family: ui-monospace, monospace; font-size: 0.75rem; color: #64748b;
+  }
+  .log div { padding: 2px 0; }
+
+  .hint { color: var(--muted); font-size: 0.78rem; text-align: center; margin-top: 12px; line-height: 1.45; }
+  .hint b { color: var(--cyan); font-weight: 600; }
+
+  @media (max-width: 380px) {
+    .row label { width: 52px; font-size: 0.75rem; }
+  }
+</style>
+</head>
+<body>
+  <h1>Perfect Move Trainer</h1>
+  <div class="sub">Your symbol · who moves first · best move for you only</div>
+
+  <div class="app">
+    <div class="row">
+      <label>I play</label>
+      <div class="seg" id="seg-me">
+        <button data-me="x">X</button>
+        <button data-me="o">O</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <label>First move</label>
+      <div class="seg" id="seg-first">
+        <button data-first="me">Me</button>
+        <button data-first="them">Opponent</button>
+      </div>
+    </div>
+
+    <div class="turn-bar" id="turn-bar">Pick your symbol</div>
+
+    <div class="board-wrap">
+      <div class="board" id="board" aria-label="Tic tac toe board"></div>
+    </div>
+
+    <div class="status" id="status">Pick X or O to begin.</div>
+
+    <div class="best">
+      <span>Best for you</span>
+      <strong id="best">—</strong>
+      <span id="score"></span>
+    </div>
+
+    <div class="actions">
+      <button id="btn-undo">Undo</button>
+      <button id="btn-clear">Clear</button>
+    </div>
+
+    <div class="log" id="log"></div>
+
+    <div class="hint">
+      Set <b>I play</b> + <b>First move</b>, then tap cells.
+      Cyan pulse = <b>your</b> best move (only on your turn).
+    </div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  const CELLS = 9;
+  const LINES = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6],
+  ];
+  const NAMES = ['R1C1','R1C2','R1C3','R2C1','R2C2','R2C3','R3C1','R3C2','R3C3'];
+
+  const state = {
+    board: Array(CELLS).fill(''),
+    me: null,
+    first: null, // 'me' | 'them' — who moves on an empty board
+    history: [],
+    suggest: true,
+  };
+
+  // ---------- engine ----------
+  function winnerOf(b) {
+    for (const [a,c,d] of LINES) {
+      if (b[a] && b[a] === b[c] && b[a] === b[d]) return { player: b[a], line: [a,c,d] };
+    }
+    if (b.every(Boolean)) return { player: 'draw', line: [] };
+    return null;
+  }
+
+  function countOf(b, p) { return b.filter(x => x === p).length; }
+
+  // Resolve who is to move: empty board uses `first`; after that alternate from that player
+  function firstPlayer() {
+    if (!state.me || !state.first) return null;
+    if (state.first === 'me') return state.me;
+    return state.me === 'x' ? 'o' : 'x';
+  }
+
+  function whoseTurn(b) {
+    const moves = b.filter(Boolean).length;
+    const fp = firstPlayer();
+    if (moves === 0) return fp; // null if not configured yet
+    // Alternate from whoever started
+    if (!fp) return countOf(b, 'x') === countOf(b, 'o') ? 'x' : 'o';
+    return moves % 2 === 0 ? fp : (fp === 'x' ? 'o' : 'x');
+  }
+
+  function findWinningMove(b, p) {
+    for (let i = 0; i < CELLS; i++) {
+      if (b[i]) continue;
+      b[i] = p;
+      const w = winnerOf(b);
+      b[i] = '';
+      if (w && w.player === p) return i;
+    }
+    return -1;
+  }
+
+  function minimax(b, turn, me, depth, alpha, beta) {
+    const w = winnerOf(b);
+    if (w) {
+      if (w.player === me) return 10 - depth;
+      if (w.player === 'draw') return 0;
+      return depth - 10;
+    }
+    const maxing = turn === me;
+    let best = maxing ? -Infinity : Infinity;
+    for (let i = 0; i < CELLS; i++) {
+      if (b[i]) continue;
+      b[i] = turn;
+      const s = minimax(b, turn === 'x' ? 'o' : 'x', me, depth + 1, alpha, beta);
+      b[i] = '';
+      if (maxing) {
+        if (s > best) best = s;
+        if (best > alpha) alpha = best;
+      } else {
+        if (s < best) best = s;
+        if (best < beta) beta = best;
+      }
+      if (beta <= alpha) break;
+    }
+    return best;
+  }
+
+  function findAllWinningMoves(b, p) {
+    const out = [];
+    for (let i = 0; i < CELLS; i++) {
+      if (b[i]) continue;
+      b[i] = p;
+      const w = winnerOf(b);
+      b[i] = '';
+      if (w && w.player === p) out.push(i);
+    }
+    return out;
+  }
+
+  function bestMove(board, me) {
+    const b = board.slice();
+    const w = winnerOf(b);
+    if (w) return { index: -1, score: 0, done: true };
+
+    const turn = whoseTurn(b);
+    // NEVER compute a move when it is not `me` to move — prevents opponent suggestions
+    if (turn !== me) return { index: -1, score: 0, notMyTurn: true };
+
+    // 1) Win in 1 — always
+    const win = findWinningMove(b, me);
+    if (win >= 0) return { index: win, score: 9, winNow: true };
+
+    // 2) Block opponent's only win-in-1
+    const opp = me === 'x' ? 'o' : 'x';
+    const oppWins = findAllWinningMoves(b, opp);
+    if (oppWins.length === 1) {
+      return { index: oppWins[0], score: 0, block: true };
+    }
+
+    let bestScore = -Infinity;
+    let moves = [];
+    for (let i = 0; i < CELLS; i++) {
+      if (b[i]) continue;
+      b[i] = turn;
+      const s = minimax(b, turn === 'x' ? 'o' : 'x', me, 1, -Infinity, Infinity);
+      b[i] = '';
+      if (s > bestScore) {
+        bestScore = s;
+        moves = [i];
+      } else if (s === bestScore) {
+        moves.push(i);
+      }
+    }
+
+    // Safety: never miss win-in-1
+    const win2 = findWinningMove(b, me);
+    if (win2 >= 0) return { index: win2, score: 9, winNow: true };
+
+    if (!moves.length) return { index: -1, score: 0, done: true };
+    if (moves.length > 1 && moves.includes(4)) {
+      return { index: 4, score: bestScore };
+    }
+    return { index: moves[0], score: bestScore };
+  }
+
+  function describeScore(s, extra) {
+    if (extra && extra.winNow) return 'win now ★';
+    if (extra && extra.block) return 'must block';
+    if (s >= 9) return 'win now ★';
+    if (s > 0) return 'forced win';
+    if (s === 0) return 'draw line';
+    return 'best try';
+  }
+
+  // ---------- svg marks ----------
+  function svgX() {
+    return `<svg class="mark-x" viewBox="0 0 100 100" aria-label="x" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round">
+      <line x1="22" y1="22" x2="78" y2="78"/><line x1="78" y1="22" x2="22" y2="78"/>
+    </svg>`;
+  }
+  function svgO() {
+    return `<svg class="mark-o" viewBox="0 0 100 100" aria-label="o" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round">
+      <circle cx="50" cy="50" r="28"/>
+    </svg>`;
+  }
+
+  // ---------- DOM ----------
+  const boardEl = document.getElementById('board');
+  const statusEl = document.getElementById('status');
+  const bestEl = document.getElementById('best');
+  const scoreEl = document.getElementById('score');
+  const logEl = document.getElementById('log');
+
+  for (let i = 0; i < CELLS; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.dataset.i = String(i);
+    cell.addEventListener('click', () => onCell(i));
+    boardEl.appendChild(cell);
+  }
+
+  function log(msg) {
+    const d = document.createElement('div');
+    d.textContent = new Date().toLocaleTimeString() + '  ' + msg;
+    logEl.prepend(d);
+    while (logEl.children.length > 40) logEl.lastChild.remove();
+  }
+
+  function setSeg(containerId, attr, value) {
+    document.querySelectorAll('#' + containerId + ' button').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset[attr] === value);
+    });
+  }
+
+  document.getElementById('seg-me').addEventListener('click', e => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    state.me = btn.dataset.me;
+    setSeg('seg-me', 'me', state.me);
+    // Default first move to standard (X starts): me if X, them if O — still overridable
+    if (!state.first) {
+      state.first = state.me === 'x' ? 'me' : 'them';
+      setSeg('seg-first', 'first', state.first);
+    }
+    log('I play ' + state.me.toUpperCase() + ' · first: ' + state.first);
+    render();
+  });
+
+  document.getElementById('seg-first').addEventListener('click', e => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    state.first = btn.dataset.first;
+    setSeg('seg-first', 'first', state.first);
+    log('first move → ' + (state.first === 'me' ? 'me' : 'opponent'));
+    render();
+  });
+
+  document.getElementById('btn-undo').onclick = () => {
+    if (drawResetTimer) {
+      clearTimeout(drawResetTimer);
+      drawResetTimer = null;
+    }
+    if (!state.history.length) return;
+    const last = state.history.pop();
+    state.board[last] = '';
+    log('undo ' + NAMES[last]);
+    render();
+  };
+
+  document.getElementById('btn-clear').onclick = () => {
+    resetBoard();
+  };
+
+  let drawResetTimer = null;
+
+  function resetBoard() {
+    if (drawResetTimer) {
+      clearTimeout(drawResetTimer);
+      drawResetTimer = null;
+    }
+    state.board = Array(CELLS).fill('');
+    state.history = [];
+    log('board reset');
+    render();
+  }
+
+  function onCell(i) {
+    const w = winnerOf(state.board);
+    if (w) return;
+    if (!state.me || !state.first) {
+      log('pick I play (and first move) first');
+      return;
+    }
+    if (state.board[i]) return;
+
+    const turn = whoseTurn(state.board);
+    if (!turn) return;
+    state.board[i] = turn;
+    state.history.push(i);
+    log(turn.toUpperCase() + ' → ' + NAMES[i]);
+    render();
+  }
+
+  function render() {
+    const cells = boardEl.children;
+    const w = winnerOf(state.board);
+    const winLine = w && w.player !== 'draw' ? w.line : [];
+    const turnBar = document.getElementById('turn-bar');
+    const turn = state.me && state.first ? whoseTurn(state.board) : null;
+    const ready = !!(state.me && state.first);
+
+    let suggestion = { index: -1, score: 0, winNow: false, block: false };
+    if (state.suggest && !w && ready && turn === state.me) {
+      suggestion = bestMove(state.board, state.me);
+    }
+
+    for (let i = 0; i < CELLS; i++) {
+      const cell = cells[i];
+      const v = state.board[i];
+      cell.classList.toggle('suggested', i === suggestion.index);
+      cell.classList.toggle('win-cell', winLine.includes(i));
+      if (v === 'x') cell.innerHTML = svgX();
+      else if (v === 'o') cell.innerHTML = svgO();
+      else cell.innerHTML = '';
+    }
+
+    // turn bar
+    turnBar.className = 'turn-bar';
+    if (!state.me) {
+      turnBar.textContent = 'Pick your symbol (X or O)';
+    } else if (!state.first) {
+      turnBar.textContent = 'Pick who moves first';
+    } else if (w) {
+      turnBar.textContent = w.player === 'draw' ? 'Draw' : w.player.toUpperCase() + ' wins';
+    } else {
+      const t = turn;
+      const mine = t === state.me;
+      turnBar.classList.add(mine ? 'mine' : 'theirs');
+      turnBar.textContent = mine
+        ? 'YOUR turn (' + state.me.toUpperCase() + ')'
+        : 'Opponent’s turn (' + (state.me === 'x' ? 'O' : 'X') + ')';
+    }
+
+    // status + best (only me)
+    statusEl.className = 'status';
+    if (w && w.player === 'draw') {
+      statusEl.innerHTML = '<strong>Draw.</strong> Resetting…';
+      bestEl.textContent = '—';
+      scoreEl.textContent = '';
+      if (!drawResetTimer) {
+        log('draw — auto reset');
+        drawResetTimer = setTimeout(() => {
+          drawResetTimer = null;
+          resetBoard();
+        }, 1200);
+      }
+    } else if (w) {
+      if (w.player === state.me) {
+        statusEl.classList.add('win');
+        statusEl.innerHTML = '<strong>You win!</strong> Line complete.';
+      } else {
+        statusEl.classList.add('lose');
+        statusEl.innerHTML = '<strong>' + w.player.toUpperCase() + ' wins.</strong> Undo to try again.';
+      }
+      bestEl.textContent = '—';
+      scoreEl.textContent = '';
+    } else if (!state.me) {
+      statusEl.innerHTML = 'Pick <strong>I play</strong> (X or O).';
+      bestEl.textContent = '—';
+      scoreEl.textContent = '';
+    } else if (!state.first) {
+      statusEl.innerHTML = 'Pick <strong>First move</strong> (you or opponent).';
+      bestEl.textContent = '—';
+      scoreEl.textContent = '';
+    } else {
+      const myTurn = turn === state.me;
+      if (myTurn) {
+        statusEl.innerHTML = '<strong>Your move</strong> — play the cyan cell.';
+      } else {
+        statusEl.innerHTML = 'Tap to enter <strong>opponent</strong>’s move.';
+      }
+      if (myTurn && suggestion.index >= 0) {
+        bestEl.textContent = NAMES[suggestion.index];
+        scoreEl.textContent = describeScore(suggestion.score, suggestion);
+      } else {
+        bestEl.textContent = '—';
+        scoreEl.textContent = myTurn ? '' : 'only shown on your turn';
+      }
+    }
+  }
+
+  // No defaults — user picks symbol + first move
+  state.me = null;
+  state.first = null;
+  document.querySelectorAll('#seg-me button').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('#seg-first button').forEach(b => b.classList.remove('active'));
+  render();
+  log('pick I play X or O to begin');
+})();
+</script>
+</body>
+</html>
